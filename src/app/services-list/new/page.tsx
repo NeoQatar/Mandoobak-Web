@@ -33,8 +33,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import Image from 'next/image';
 import { toast } from '@/hooks/use-toast';
 
-import { ServiceDetailPageBuilder } from '@/app/apps/servicedetailbuilder/page';
-import FormEditorPage, { FormEditorRef } from '@/app/apps/formbuilder/forms/[formId]/edit/page';
+import { ServiceDetailPageBuilder } from '@/components/service-detail-builder';
+import FormEditorPage, { type FormEditorRef } from '@/components/form-editor';
 import { createServiceRequirementsForm, getFormsForService } from '@/lib/firebaseService/forms';
 import { cn } from '@/lib/utils';
 

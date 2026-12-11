@@ -66,6 +66,7 @@ import {
 import { getUsers, User } from '@/lib/users';
 import { getServices, Service } from '@/lib/services';
 import { getVendors, Vendor } from '@/lib/vendors';
+import { redirect } from 'next/navigation';
 import { format, parse, isValid, getMonth, getYear, getDate, subMonths, startOfMonth, endOfMonth, getDaysInMonth, parseISO } from 'date-fns';
 
 const translations = {
@@ -211,7 +212,7 @@ const StatusBadge = ({
   };
   
 
-export default function DashboardPage() {
+function LegacyDashboardPage() {
   const { language, direction } = useLanguage();
   const { dbUser, loading: authLoading } = useAuth();
   const t = translations[language];
@@ -793,4 +794,13 @@ export default function DashboardPage() {
       </div>
     </div>
   );
+}
+
+export default function DashboardPage() {
+  const { dbUser, loading: authLoading } = useAuth();
+  if (authLoading) return <div className="flex min-h-48 items-center justify-center"><Loader className="h-6 w-6 animate-spin text-primary" /></div>;
+  if (dbUser?.type === 'admin') {
+    redirect('/crm/dashboard');
+  }
+  return <LegacyDashboardPage />;
 }

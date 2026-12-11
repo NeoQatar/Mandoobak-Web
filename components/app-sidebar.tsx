@@ -35,7 +35,7 @@ import { cn } from '@/lib/utils';
 
 const translations = {
   en: {
-    title: 'Mandobak',
+    title: 'NAD AuditX',
     analytics: 'Analytics',
     dashboard: 'Dashboard',
     users: 'Users',
@@ -59,7 +59,7 @@ const translations = {
     termsAndConditions: 'Terms & Conditions',
   },
   ar: {
-    title: 'Mandobak',
+    title: 'NAD AuditX',
     analytics: 'تحليلات',
     dashboard: 'لوحة التحكم',
     users: 'المستخدمين',

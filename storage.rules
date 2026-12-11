@@ -1,9 +1,17 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-    match /{allPaths=**} {
-      allow read;
-      allow write;
+    function activeAdmin() {
+      let user = firestore.get(/databases/(default)/documents/Users/$(request.auth.uid)).data;
+      return user.type == 'admin' && user.get('status', 'Active') == 'Active';
+    }
+
+    // Only public catalogue artwork may be fetched without a session.
+    match /{folder}/{asset=**} {
+      allow get: if folder in ['news', 'services', 'departments', 'banner'];
+    }
+    match /{path=**} {
+      allow read, write: if request.auth != null && activeAdmin();
     }
   }
 }

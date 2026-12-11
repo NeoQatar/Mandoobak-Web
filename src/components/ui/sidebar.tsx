@@ -52,6 +52,7 @@ const SidebarProvider = React.forwardRef<
   HTMLDivElement,
   React.ComponentProps<"div"> & {
     defaultOpen?: boolean
+    collapseOnMedium?: boolean
     open?: boolean
     onOpenChange?: (open: boolean) => void
   }
@@ -59,6 +60,7 @@ const SidebarProvider = React.forwardRef<
   (
     {
       defaultOpen = true,
+      collapseOnMedium = true,
       open: openProp,
       onOpenChange: setOpenProp,
       className,
@@ -94,13 +96,13 @@ const SidebarProvider = React.forwardRef<
 
      // Automatically collapse for medium screens on first load.
      React.useEffect(() => {
-      if (isMedium && !mediumScreenApplied.current) {
+      if (collapseOnMedium && isMedium && !mediumScreenApplied.current) {
         setOpen(false);
         mediumScreenApplied.current = true;
-      } else if (!isMedium) {
+      } else if (!isMedium || !collapseOnMedium) {
         mediumScreenApplied.current = false;
       }
-    }, [isMedium, setOpen]);
+    }, [collapseOnMedium, isMedium, setOpen]);
     
 
     // Helper to toggle the sidebar.
@@ -266,12 +268,13 @@ const SidebarTrigger = React.forwardRef<
   React.ElementRef<typeof Button>,
   React.ComponentProps<typeof Button>
 >(({ className, onClick, ...props }, ref) => {
-  const { toggleSidebar } = useSidebar()
+  const { toggleSidebar, open, openMobile, isMobile } = useSidebar()
 
   return (
     <Button
       ref={ref}
       data-sidebar="trigger"
+      aria-expanded={isMobile ? openMobile : open}
       variant="ghost"
       size="icon"
       className={cn("h-7 w-7", className)}

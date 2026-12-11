@@ -18,6 +18,7 @@ export interface FormElementOption {
   min?: number;
   max?: number;
   price?: number;
+  fileUploadRequired?: boolean;
 }
 
 export interface FormElement {

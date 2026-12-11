@@ -10,7 +10,10 @@ interface DynamicIconProps extends React.HTMLAttributes<SVGElement> {
 }
 
 export const DynamicIcon = ({ iconName, ...props }: DynamicIconProps) => {
-  const LucideIcon = icons[iconName as IconName];
+  const candidate = icons[iconName as IconName];
+  const LucideIcon = candidate && typeof candidate === 'object' && '$$typeof' in candidate
+    ? candidate as unknown as icons.LucideIcon
+    : undefined;
 
   if (!LucideIcon) {
     return <icons.HelpCircle {...props} />; // Fallback icon

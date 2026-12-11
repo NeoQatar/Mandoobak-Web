@@ -259,7 +259,7 @@ export default function NewsPage() {
       setNews((items) => {
         const oldIndex = items.findIndex((item) => item.id === active.id);
         const newIndex = items.findIndex((item) => item.id === over.id);
-        const newItems = arrayMove(items, oldIndex, newIndex);
+        const newItems: News[] = arrayMove(items, oldIndex, newIndex);
         const updatedItems = newItems.map((item, index) => ({
           ...item,
           sortOrder: index,

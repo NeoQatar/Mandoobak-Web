@@ -1,5 +1,7 @@
 'use client';
 
+import { NADAuditxLogo } from '@/components/icons/nad-auditx-logo';
+
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Loader2, Printer, ChevronLeft } from 'lucide-react';
@@ -187,22 +189,17 @@ export default function VendorInvoicePage() {
             </div>
 
             {/* Logo — top right */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/assets/images/Mandobak%20Logo-01.png"
-              alt="Mandobak"
-              style={{ height: 72, maxWidth: 220, objectFit: 'contain' }}
-            />
+            <NADAuditxLogo className="h-9 text-2xl text-[#193957]" />
           </div>
 
           {/* ── DARK DIVIDER BAR ── */}
-          <div style={{ height: 10, background: 'linear-gradient(90deg, #3d0a1e 0%, #6b1a3a 50%, #3d0a1e 100%)' }} />
+          <div style={{ height: 10, background: 'linear-gradient(90deg, #193957 0%, #6b1a3a 50%, #193957 100%)' }} />
 
           {/* ── MAIN CONTENT ── */}
           <div style={{ padding: '24px 30px' }}>
 
             {/* Title */}
-            <h1 style={{ textAlign: 'center', fontWeight: 700, fontSize: 20, marginBottom: 20, color: '#3d0a1e', letterSpacing: 0.5 }}>
+            <h1 style={{ textAlign: 'center', fontWeight: 700, fontSize: 20, marginBottom: 20, color: '#193957', letterSpacing: 0.5 }}>
               {tr.paymentReceipt}
             </h1>
 
@@ -225,7 +222,7 @@ export default function VendorInvoicePage() {
             </div>
 
             {/* Name bar */}
-            <div style={{ background: 'linear-gradient(90deg, #3d0a1e, #6b1a3a)', color: '#fff', padding: '12px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, fontWeight: 700, fontSize: 14, borderRadius: 10 }}>
+            <div style={{ background: 'linear-gradient(90deg, #193957, #6b1a3a)', color: '#fff', padding: '12px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, fontWeight: 700, fontSize: 14, borderRadius: 10 }}>
               <span>{tr.name}</span>
               <span>{payment.vendorName}</span>
             </div>
@@ -244,7 +241,7 @@ export default function VendorInvoicePage() {
 
             {/* Invoice Details table */}
             <div style={{ border: '1.5px solid #d4a0b8', marginBottom: 16, borderRadius: 10, overflow: 'hidden' }}>
-              <div style={{ background: 'linear-gradient(90deg, #3d0a1e, #6b1a3a)', color: '#fff', padding: '9px 16px', fontWeight: 700, fontSize: 13 }}>
+              <div style={{ background: 'linear-gradient(90deg, #193957, #6b1a3a)', color: '#fff', padding: '9px 16px', fontWeight: 700, fontSize: 13 }}>
                 {tr.invoiceDetails}
               </div>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
@@ -270,12 +267,12 @@ export default function VendorInvoicePage() {
                     const disc = order.discount || 0;
                     return (
                       <tr key={order.id} style={{ borderBottom: '1px solid #e8d5de', background: i % 2 === 0 ? '#fdf7f9' : '#fff' }}>
-                        <td style={{ padding: '12px 14px', fontWeight: 700, color: '#3d0a1e' }}>#{order.orderId}</td>
+                        <td style={{ padding: '12px 14px', fontWeight: 700, color: '#193957' }}>#{order.orderId}</td>
                         <td style={{ padding: '12px 14px', fontWeight: 600 }}>{order.serviceName}</td>
                         <td style={{ padding: '12px 14px', textAlign: 'center', fontWeight: 600 }}>1</td>
                         <td style={{ padding: '12px 14px', textAlign: 'center', fontWeight: 600 }}>{amt.toFixed(2)}</td>
                         <td style={{ padding: '12px 14px', textAlign: 'center', fontWeight: 600 }}>{disc}</td>
-                        <td style={{ padding: '12px 14px', textAlign: 'center', fontWeight: 700, color: '#3d0a1e' }}>{(amt - disc).toFixed(2)}</td>
+                        <td style={{ padding: '12px 14px', textAlign: 'center', fontWeight: 700, color: '#193957' }}>{(amt - disc).toFixed(2)}</td>
                       </tr>
                     );
                   })}
@@ -284,7 +281,7 @@ export default function VendorInvoicePage() {
             </div>
 
             {/* Total Amount Paid */}
-            <div style={{ background: 'linear-gradient(90deg, #3d0a1e, #6b1a3a)', color: '#fff', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '13px 18px', fontWeight: 700, fontSize: 15, borderRadius: 10 }}>
+            <div style={{ background: 'linear-gradient(90deg, #193957, #6b1a3a)', color: '#fff', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '13px 18px', fontWeight: 700, fontSize: 15, borderRadius: 10 }}>
               <span>{tr.totalAmountPaid}</span>
               <span>{tr.qr} {payment.amount.toFixed(2)}</span>
             </div>

@@ -1,17 +1,20 @@
 {
-  "name": "nextn",
+  "name": "nad-auditx",
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --turbopack -p 3006",
+    "dev": "next dev --port 3006",
+    "dev:local": "NEXT_PUBLIC_USE_FIREBASE_EMULATORS=true WATCHPACK_POLLING=true next dev --hostname 127.0.0.1 --port 3066",
+    "dev:lan": "next dev --hostname 0.0.0.0 --port 3006",
     "genkit:dev": "genkit start -- tsx src/ai/dev.ts",
     "genkit:watch": "genkit start -- tsx --watch src/ai/dev.ts",
-    "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "postinstall": "node node_modules/@firebase/util/postinstall.js"
+    "migration:relationships:plan": "node scripts/migrations/001-backfill-relationship-references.mjs",
+    "migration:relationships:apply": "node scripts/migrations/001-backfill-relationship-references.mjs --apply",
+    "test:migrations": "XDG_CONFIG_HOME=\"$HOME/develop/firebase-config\" XDG_CACHE_HOME=\"$HOME/develop/firebase-cache\" FIREBASE_CLI_DISABLE_UPDATE_CHECK=1 CI=true firebase emulators:exec --only firestore --config firebase.migration-test.json --project demo-auditx \"node scripts/migrations/test-relationship-backfill.mjs\""
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -69,9 +72,17 @@
     "@types/react": "^18",
     "@types/react-dom": "^18",
     "@types/uuid": "^9.0.8",
+    "firebase-admin": "^14.6.0",
+    "firebase-tools": "^15.39.0",
     "genkit-cli": "^1.14.1",
     "postcss": "^8",
     "tailwindcss": "^3.4.1",
     "typescript": "^5"
+  },
+  "allowScripts": {
+    "@firebase/util@1.12.1": true,
+    "esbuild@0.27.2": true,
+    "protobufjs@7.5.4": true,
+    "sharp@0.34.5": true
   }
 }

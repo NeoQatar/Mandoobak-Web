@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { Home, ChevronRight, User, Phone, Mail, MapPin, ClipboardList, CheckCircle, Loader2 } from 'lucide-react';
+import { Home, ChevronRight, Phone, Mail, MapPin, ClipboardList, CheckCircle, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';

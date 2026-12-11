@@ -1,5 +1,6 @@
 'use client';
 
+import {use} from 'react';
 import {useQuery} from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
 import {getForm, getFormResponses} from '@/lib/firebaseService/forms';
@@ -72,7 +73,8 @@ const processChartData = (
   return analytics;
 };
 
-export default function ReportsPage({params}: {params: {formId: string}}) {
+export default function ReportsPage({params}: {params: Promise<{formId: string}>}) {
+  const {formId} = use(params);
   const searchParams = useSearchParams();
   const serviceId = searchParams.get('serviceId');
 
@@ -81,10 +83,10 @@ export default function ReportsPage({params}: {params: {formId: string}}) {
     isLoading: isFormLoading,
     isError: isFormError,
   } = useQuery<Form>({
-    queryKey: ['form', serviceId, params.formId],
+    queryKey: ['form', serviceId, formId],
     queryFn: () => {
         if (!serviceId) throw new Error("Service ID is required.");
-        return getForm(serviceId, params.formId);
+        return getForm(serviceId, formId);
     },
     enabled: !!serviceId,
   });
@@ -94,10 +96,10 @@ export default function ReportsPage({params}: {params: {formId: string}}) {
     isLoading: areResponsesLoading,
     isError: areResponsesError,
   } = useQuery<FormResponse[]>({
-    queryKey: ['formResponses', serviceId, params.formId],
+    queryKey: ['formResponses', serviceId, formId],
     queryFn: () => {
         if (!serviceId) throw new Error("Service ID is required.");
-        return getFormResponses(serviceId, params.formId);
+        return getFormResponses(serviceId, formId);
     },
     enabled: !!serviceId,
   });

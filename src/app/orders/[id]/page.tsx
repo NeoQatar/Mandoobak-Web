@@ -35,7 +35,7 @@ import {
 
 import { getOrderDetailsById, updateOrderStatuses, OrderStatus, DocumentStatus, OrderWithDetails, Order } from '@/lib/orders';
 import { createInvoiceFromOrder, getInvoiceById, getOrdersForInvoice, Invoice } from '@/lib/invoices';
-import { MandobakLogo } from '@/components/icons/mandobak-logo';
+import { NADAuditxLogo } from '@/components/icons/nad-auditx-logo';
 import { getVendorsFromUsers, User } from '@/lib/users';
 import { useLanguage } from '@/context/language-context';
 import { useAuth } from '@/context/auth-context';
@@ -101,7 +101,7 @@ const translations = {
     paid: 'Paid',
     unpaid: 'Unpaid',
     printReceipt: 'Print Receipt',
-    mandobakRevenue: 'Mandobak Revenue',
+    nadAuditxRevenue: 'NAD AuditX Revenue',
     chatWithSupport: 'Chat with Support',
     chatSupportDesc: 'Open a conversation with the support team about this order.',
     openChat: 'Open Chat',
@@ -162,7 +162,7 @@ const translations = {
     paid: 'مدفوع',
     unpaid: 'غير مدفوع',
     printReceipt: 'طباعة الإيصال',
-    mandobakRevenue: 'أرباح مندوبك',
+    nadAuditxRevenue: 'إيرادات NAD AuditX',
     chatWithSupport: 'المحادثة مع الدعم',
     chatSupportDesc: 'فتح محادثة مع فريق الدعم بشأن هذا الطلب.',
     openChat: 'فتح المحادثة',
@@ -476,7 +476,7 @@ export default function OrderDetailsPage() {
     fetchOrderDetails();
   }, [id]);
 
-  const documentStatusOptions = useMemo(() => {
+  const documentStatusOptions = useMemo((): Record<string, string> => {
     if (!order) return {};
     const allOptions: Record<DocumentStatus, string> = {
       'Documents Pending': t['Documents Pending'],
@@ -531,7 +531,7 @@ export default function OrderDetailsPage() {
   const vendorCharges = (order.commissionpercent && order.commissionpercent > 0) 
     ? (order.totalPrice * (100 - order.commissionpercent)) / 100 
     : order.totalPrice;
-  const mandobakRevenue = order.totalPrice - vendorCharges;
+  const nadAuditxRevenue = order.totalPrice - vendorCharges;
   const isPaid = order.paymentStatus === 'Paid';
 
   return (
@@ -692,8 +692,8 @@ export default function OrderDetailsPage() {
                 </div>
                 {vendorCharges > 0 && (
                     <div className="flex justify-between font-bold text-primary pt-1 mt-1 border-t border-dashed">
-                        <span>{t.mandobakRevenue}:</span> 
-                        <span>{mandobakRevenue.toFixed(2)} {t.qar}</span>
+                        <span>{t.nadAuditxRevenue}:</span>
+                        <span>{nadAuditxRevenue.toFixed(2)} {t.qar}</span>
                     </div>
                 )}
               </div>

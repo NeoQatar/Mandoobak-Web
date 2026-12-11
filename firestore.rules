@@ -2,8 +2,302 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if request.auth != null;
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function accountPath() {
+      return /databases/$(database)/documents/Users/$(request.auth.uid);
+    }
+
+    function engagementAccessPath() {
+      return /databases/$(database)/documents/CRM_EngagementAccess/$(request.auth.uid);
+    }
+
+    function crmRolePath(roleId) {
+      return /databases/$(database)/documents/CRM_Roles/$(roleId);
+    }
+
+    function isAdmin() {
+      return activeAccount() && get(accountPath()).data.type == 'admin';
+    }
+
+    function activeAccount() {
+      return signedIn() && exists(accountPath())
+        && get(accountPath()).data.get('status', 'Active') == 'Active';
+    }
+
+    function assignedEngagementRole() {
+      return get(engagementAccessPath()).data.get('roleId', null);
+    }
+
+    function assignedRoleHas(permission) {
+      let roleId = assignedEngagementRole();
+      return roleId is string && roleId.matches('^[^/]+$') && exists(crmRolePath(roleId))
+        && get(crmRolePath(roleId)).data.get('permissions', []) is list
+        && get(crmRolePath(roleId)).data.get('permissions', []).hasAny([permission]);
+    }
+
+    function legacyRoleHas(permission) {
+      let permissions = get(accountPath()).data.get('crmPermissions', []);
+      return permissions is list && permissions.hasAny([permission]);
+    }
+
+    function engagementHas(permission) {
+      return activeAccount() && (exists(engagementAccessPath())
+        ? assignedRoleHas(permission)
+        : legacyRoleHas(permission));
+    }
+
+    function canManageEngagements() {
+      return engagementHas('view_engagements') && engagementHas('manage_engagements');
+    }
+
+    function canChangeEngagementStatus() {
+      let current = resource.data.status;
+      let next = request.resource.data.status;
+      let finalStates = ['Final Sign-off', 'Closed'];
+      return canManageEngagements()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && next in ['Planning', 'In Progress', 'Review', 'Final Sign-off', 'Closed', 'On Hold']
+        && (current == next || !finalStates.hasAny([current, next]) || engagementHas('final_signoff'));
+    }
+
+    function currentCounterPeriod(policy, period) {
+      let today = request.time + duration.value(3, 'h');
+      return policy == 'Yearly' ? period.matches('^[0-9]{4}$') && int(period) == today.year()
+        : policy == 'Monthly' ? period.matches('^[0-9]{4}-[0-9]{2}$')
+          && int(period.split('-')[0]) == today.year() && int(period.split('-')[1]) == today.month()
+        : period == '';
+    }
+
+    function validEngagementLog() {
+      let entry = request.resource.data;
+      let engagement = /databases/$(database)/documents/CRM_Engagements/$(entry.entityId);
+      return entry.entityType == 'CRM_Engagements'
+        && entry.actorUid == request.auth.uid && entry.actorEmail == request.auth.token.get('email', '')
+        && entry.createdAt == request.time && entry.details == ''
+        && getAfter(engagement).data.updatedAt == request.time
+        && (exists(engagement) ? (entry.action == 'engagement status changed'
+          || (entry.action == 'engagement updated' && canManageEngagements())) : entry.action == 'engagement created');
+    }
+
+    match /Users/{userId} {
+      allow read: if isAdmin() || (signedIn() && resource.data.userid == request.auth.uid);
+      allow create: if isAdmin() || (signedIn()
+        && userId == request.auth.uid
+        && request.resource.data.userid == request.auth.uid
+        && request.resource.data.type == 'customer'
+        && !request.resource.data.keys().hasAny(['crmPermissions', 'crmRole', 'permissions', 'role', 'companyRole']));
+      allow update, delete: if isAdmin();
+    }
+
+    match /CRM_EngagementAccess/{userId} {
+      allow get: if isAdmin() || (activeAccount() && request.auth.uid == userId);
+      allow list, write: if isAdmin();
+    }
+
+    match /CRM_Roles/{roleId} {
+      allow get: if isAdmin() || (activeAccount() && exists(engagementAccessPath()) && assignedEngagementRole() == roleId);
+      allow list, write: if isAdmin();
+    }
+
+    // Engagement creators need master data for the setup wizard.
+    match /CRM_TaskPeople/{personId} {
+      allow read: if isAdmin() || engagementHas('view_engagements');
+      allow create, update: if canManageEngagements() && request.resource.data.keys().hasOnly(['name','teamId','capacity','active','updatedAt','avatarData','employeeCode','jobTitle','email','joinDate','employmentType','officeLocation'])
+        && request.resource.data.name is string && request.resource.data.name.size() > 0
+        && request.resource.data.capacity is number && request.resource.data.capacity > 0
+        && (!('avatarData' in request.resource.data) || (request.resource.data.avatarData is string
+          && request.resource.data.avatarData.size() <= 160000
+          && request.resource.data.avatarData.matches('^data:image/webp;base64,[A-Za-z0-9+/]+=*$')));
+      allow delete: if canManageEngagements();
+    }
+    match /CRM_Clients/{clientId} {
+      allow read: if isAdmin() || canManageEngagements();
+      allow write: if isAdmin();
+    }
+    match /CRM_Teams/{teamId} {
+      allow read: if isAdmin() || engagementHas('view_engagements') || engagementHas('team_allocation');
+      allow write: if isAdmin();
+    }
+    match /CRM_Templates/{templateId} {
+      allow read: if isAdmin() || canManageEngagements();
+      allow write: if isAdmin();
+    }
+
+    match /CRM_Engagements/{engagementId} {
+      function canRead() { return isAdmin() || engagementHas('view_engagements'); }
+      function workspacePermissions() {
+        let assignment = get(engagementAccessPath());
+        return assignment == null ? get(accountPath()).data.get('crmPermissions',[])
+          : get(crmRolePath(assignment.data.roleId)).data.get('permissions',[]);
+      }
+      function may(permission) {
+        let user = get(accountPath()).data;
+        return signedIn() && user.get('status','Active') == 'Active'
+          && (user.type == 'admin' || workspacePermissions().hasAll(['view_engagements',permission]));
+      }
+      function base() { return /databases/$(database)/documents/CRM_Engagements/$(engagementId); }
+      function unlocked() { return exists(base()) && get(base()).data.status != 'Closed' && !get(base()).data.keys().hasAny(['signedAt']) && get(base()).data.get('managerReview', {}).get('status', '') != 'Approved'; }
+      function allResolved(group) {
+        let path = /databases/$(database)/documents/CRM_Engagements/$(engagementId)/work/$(group);
+        let record = get(path);
+        return record == null || record.data.states.values().hasOnly(['Resolved']);
+      }
+      function hasProcedure(procedureId) {
+        let path = /databases/$(database)/documents/CRM_Engagements/$(engagementId)/work/procedures;
+        let plan = get(base()).data.get('procedurePlan', {});
+        return procedureId == '' || (procedureId is string &&
+          (exists(path) ? get(path).data.items.keys().hasAny([procedureId])
+            : (['acceptance','scope','planning','evidence','exceptions','completion'].hasAny([procedureId]) || plan.keys().hasAny([procedureId]))));
+      }
+      function validRelationships(group, item) {
+        let milestones = get(base()).data.get('milestones', {});
+        let taskPath = /databases/$(database)/documents/CRM_Engagements/$(engagementId)/work/tasks;
+        return (group != 'tasks' || (item.get('milestoneId','') == '' || milestones.keys().hasAny([item.milestoneId])))
+          && (group != 'tasks' && group != 'documents' && group != 'findings' || hasProcedure(item.get('procedureId','')))
+          && (group != 'findings' || item.get('taskId','') == '' || get(taskPath).data.items.keys().hasAny([item.taskId]));
+      }
+      function finished() {
+        return get(base()).data.get('managerReview', {}).get('status', '') == 'Approved'
+          && get(base()).data.status == 'Final Sign-off'
+          && get(/databases/$(database)/documents/CRM_Engagements/$(engagementId)/work/procedures).data.states.values().hasOnly(['Approved'])
+          && get(/databases/$(database)/documents/CRM_Engagements/$(engagementId)/work/reports).data.states.values().hasAny(['Issued'])
+          && allResolved('queries') && allResolved('findings') && allResolved('tasks');
+      }
+      function workFinished() {
+        return get(/databases/$(database)/documents/CRM_Engagements/$(engagementId)/work/procedures).data.states.values().hasOnly(['Approved'])
+          && get(/databases/$(database)/documents/CRM_Engagements/$(engagementId)/work/reports).data.states.values().hasAny(['Issued'])
+          && allResolved('queries') && allResolved('findings') && allResolved('tasks');
+      }
+      function validManagerReview() {
+        let review = request.resource.data.managerReview;
+        let event = /databases/$(database)/documents/CRM_Engagements/$(engagementId)/events/$(review.eventId);
+        return may('manager_review') && review is map
+          && review.keys().hasOnly(['status','reviewerUid','reviewerName','eventId','reviewedAt','notes'])
+          && review.status in ['Approved','Needs Changes'] && review.reviewerUid == request.auth.uid
+          && review.reviewerName == request.auth.token.get('email',request.auth.uid)
+          && review.reviewedAt == request.time && review.notes is string && review.notes.size() <= 4000
+          && request.resource.data.status == (review.status == 'Approved' ? 'Final Sign-off' : 'In Progress')
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['managerReview','status','updatedAt'])
+          && (review.status != 'Approved' || workFinished())
+          && existsAfter(event) && getAfter(event).data.uid == request.auth.uid
+          && getAfter(event).data.action == 'Manager review · ' + review.status;
+      }
+      allow read: if canRead();
+      allow create: if (isAdmin() || canManageEngagements()) && request.resource.data.status == 'Planning' && !request.resource.data.keys().hasAny(['signedAt']);
+      allow update: if resource.data.status != 'Closed' && !resource.data.keys().hasAny(['signedAt']) && (
+        (request.resource.data.status != 'Closed' && (canChangeEngagementStatus()
+          || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt']))))
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['code','clientId','clientName','type','templateId','templateName','assuranceFramework','financialImportEnabled','regulatoryAuthority','reportType','jurisdiction','templateVersion','procedurePlan','scopeDescription','practiceGuidanceNotes','financialYear','periodStart','periodEnd','materiality','teamId','teamName','teamManager','teamMembers','planningTarget','executionTarget','completionTarget','milestones','documents','status','updatedAt','archived']) && request.resource.data.status == resource.data.status && canManageEngagements())
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['teamId','teamName','teamManager','teamMembers','updatedAt']) && may('team_allocation'))
+        || (request.resource.data.diff(resource.data).affectedKeys().hasAny(['managerReview']) && validManagerReview())
+        || (may('final_signoff') && request.resource.data.keys().hasAll(['signedAt','signedBy']) && request.resource.data.status == 'Closed' && request.resource.data.signedAt == request.time
+          && request.resource.data.signedBy == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','signedAt','signedBy','updatedAt'])
+          && finished()));
+      allow delete: if isAdmin() && unlocked();
+
+      match /events/{eventId} {
+        allow read: if canRead();
+        allow create: if canRead() && getAfter(base()).data.status is string && request.resource.data.keys().hasOnly(['at','uid','actor','action','taskKey','changes'])
+          && request.resource.data.uid == request.auth.uid && request.resource.data.at == request.time
+          && request.resource.data.actor == request.auth.token.get('email',request.auth.uid)
+          && request.resource.data.action is string && request.resource.data.action.size() <= 1000;
+      }
+      match /work/{group} {
+        function editor() {
+          return (group == 'documents' && may('edit_workpapers')) || (group == 'queries' && may('clear_review_notes'))
+            || (group == 'findings' && may('edit_findings')) || (group == 'tasks' && may('manage_engagements'))
+            || (group == 'reports' && may('export_reports')) || (group == 'procedures' && may('complete_procedures'));
+        }
+        function validShape() {
+          let d = request.resource.data;
+          let activity = /databases/$(database)/documents/CRM_Engagements/$(engagementId)/events/$(d.event);
+          return d.keys().hasOnly(['items','states','key','event']) && d.key is string && d.items is map && d.states is map
+            && d.items.keys().toSet() == d.states.keys().toSet() && d.items[d.key].title is string && d.items[d.key].title.size() > 0
+            && validRelationships(group,d.items[d.key])
+            && !exists(activity) && getAfter(activity).data.uid == request.auth.uid;
+        }
+        function starter() {
+          let d = request.resource.data;
+          let required = ['acceptance','scope','planning','evidence','exceptions','completion'].concat(get(base()).data.get('procedurePlan',{}).keys());
+          return group == 'procedures'
+            ? d.states.keys().hasAll(required) && d.states.keys().hasOnly(required.concat([d.key]))
+              && (d.states.values().hasOnly(['Open']) || (d.states[d.key] == 'Completed' && d.states.values().removeAll(['Open']).size() == 1))
+            : d.states.keys().hasOnly([d.key]) && d.states[d.key] == (group == 'reports' ? 'Draft' : 'Open');
+        }
+        function transition() {
+          let d = request.resource.data;
+          let old = resource.data.states.get(d.key,'');
+          let next = d.states[d.key];
+          return d.items.diff(resource.data.items).affectedKeys().hasOnly([d.key])
+            && d.states.diff(resource.data.states).affectedKeys().hasOnly([d.key])
+            && ((group == 'tasks' && editor() && (old == '' ? next == 'Open' :
+              ((old == next && old != 'Resolved') || (old == 'Open' && next == 'In Progress') ||
+              (old == 'In Progress' && next == 'In Review') || (old == 'In Review' && next == 'Resolved') ||
+              (old == 'Resolved' && next == 'Open'))) &&
+              (next == 'Open' || d.items[d.key].get('dependency','') == '' || d.states.get(d.items[d.key].dependency,'') == 'Resolved'))
+            || (group != 'tasks' && editor() && (old == '' ? next == (group == 'reports' ? 'Draft' : 'Open')
+              : old == next && !(old in ['Approved','Reviewed','Issued','Completed'])))
+            || (d.items == resource.data.items && (group == 'procedures'
+              ? ((old == 'Open' && next == 'Completed' && may('complete_procedures'))
+                || (old == 'Completed' && next == 'Reviewed' && may('review_procedures'))
+                || (old == 'Reviewed' && next == 'Approved' && may('approve_procedures')))
+              : editor() && ((group == 'reports' && old == 'Draft' && next == 'Issued')
+                || (group in ['queries','findings'] && ((old == 'Open' && next == 'Resolved') || (old == 'Resolved' && next == 'Open')))))));
+        }
+        allow read: if canRead();
+        function demoFixture() {
+          let marker = /databases/$(database)/documents/CRM_Settings/sample-task-manager-v1;
+          return group == 'tasks' && engagementId in ['sample-task-manager-v1-e0','sample-task-manager-v1-e1']
+            && isAdmin() && !exists(base()) && !exists(marker) && getAfter(marker).data.loadedAt == request.time
+            && getAfter(base()).data.status == 'Planning';
+        }
+        allow create: if (unlocked() && editor() && validShape() && starter()) || demoFixture();
+        allow update: if unlocked() && validShape() && transition();
+      }
+      match /attachments/{fileId}/parts/{part} {
+        allow read: if canRead();
+        allow create: if unlocked() && may('edit_workpapers') && request.resource.data.data is bytes
+          && request.resource.data.data.size() <= 393216 && request.resource.data.index is int
+          && request.resource.data.index >= 0 && request.resource.data.index < 11
+          && fileId in getAfter(/databases/$(database)/documents/CRM_Engagements/$(engagementId)/work/documents).data.items;
+      }
+    }
+
+    match /CRM_Sequences/{sequenceId} {
+      allow read: if isAdmin() || (sequenceId == 'engagement' && canManageEngagements());
+      allow create: if isAdmin() || (sequenceId == 'engagement' && canManageEngagements()
+        && request.resource.data.counter == 1 && request.resource.data.prefix == 'ENG'
+        && request.resource.data.resetPolicy == 'Yearly' && request.resource.data.includeYear == true
+        && request.resource.data.separator == '-' && request.resource.data.suffix == '' && request.resource.data.width == 4
+        && currentCounterPeriod('Yearly', request.resource.data.counterPeriod)
+        && request.resource.data.keys().hasOnly(['id', 'label', 'prefix', 'includeYear', 'separator', 'suffix', 'width', 'resetPolicy', 'counter', 'counterPeriod', 'updatedAt']));
+      allow update: if isAdmin() || (sequenceId == 'engagement' && canManageEngagements()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['counter', 'counterPeriod', 'updatedAt'])
+        && request.resource.data.counter is int
+        && currentCounterPeriod(resource.data.get('resetPolicy', 'Yearly'), request.resource.data.counterPeriod)
+        && (request.resource.data.counterPeriod == resource.data.get('counterPeriod', '')
+          ? request.resource.data.counter == resource.data.get('counter', 0) + 1
+          : request.resource.data.counter == 1));
+      allow delete: if isAdmin();
+    }
+
+    match /CRM_SequenceHistory/{entryId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() || (canManageEngagements()
+        && request.resource.data.sequenceId == 'engagement'
+        && request.resource.data.actorUid == request.auth.uid);
+    }
+
+    match /CRM_Activity/{activityId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() || (canManageEngagements() && validEngagementLog());
+    }
+
+    match /{rootCollection}/{document=**} {
+      allow read, write: if rootCollection != 'CRM_Engagements' && isAdmin();
     }
   }
 }

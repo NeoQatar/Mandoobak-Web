@@ -109,7 +109,7 @@ export const createService = async (service: Partial<Omit<Service, 'id'>>) => {
 
 export const updateService = async (id: string, service: Partial<Omit<Service, 'id'>>) => {
   const serviceDoc = doc(db, 'services', id);
-  const updateData = { ...service };
+  const updateData: Record<string, unknown> = { ...service };
   if ('imageUrl' in updateData && updateData.imageUrl === undefined) {
     updateData.imageUrl = null;
   }

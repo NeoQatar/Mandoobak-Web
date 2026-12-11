@@ -2,16 +2,16 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { auth } from '@/lib/firebase';
-import { createUserWithEmailAndPassword } from 'firebase/auth';
+import { createUserWithEmailAndPassword, deleteUser as deleteAuthUser, signOut } from 'firebase/auth';
 import { createUser } from '@/lib/users';
 import { Loader2 } from 'lucide-react';
-import Image from 'next/image';
+import { AuthShell } from '@/components/auth-shell';
 
 export default function SignupPage() {
   const [name, setName] = useState('');
@@ -29,38 +29,47 @@ export default function SignupPage() {
         return;
     }
 
+    let createdAuthAccountUid: string | undefined;
     try {
       // 1. Create user in Firebase Authentication
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       const user = userCredential.user;
+      createdAuthAccountUid = user.uid;
 
       // 2. Create user document in Firestore
       if (user) {
         await createUser(user.uid, name, email);
+        await signOut(auth);
       }
 
       toast({ title: 'Success', description: 'Account created successfully! Please log in.' });
       router.push('/login');
     } catch (error: any) {
-      console.error("Error signing up:", error);
-      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+      // Roll back a newly-created Auth identity if its profile could not be written.
+      if (createdAuthAccountUid && auth.currentUser?.uid === createdAuthAccountUid) {
+        await deleteAuthUser(auth.currentUser).catch(async () => {
+          await signOut(auth).catch(() => undefined);
+        });
+      }
+      const message = error?.code === 'auth/email-already-in-use'
+        ? 'An account already exists for this email. Try signing in instead.'
+        : error?.code === 'auth/weak-password'
+          ? 'Choose a stronger password and try again.'
+          : 'We could not create your account. Check your connection or contact support.';
+      toast({ title: 'Error', description: message, variant: 'destructive' });
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <div className="flex items-center justify-center min-h-screen bg-gray-100 dark:bg-gray-900">
-      <Card className="w-full max-w-sm p-8">
-        <CardHeader className="text-center p-0">
-          <Image src="/logo.png" alt="App Logo" width={80} height={80} className="mx-auto mb-4 rounded-full" />
-          <CardTitle className="text-2xl">Create an Account</CardTitle>
-        </CardHeader>
-        <CardContent className="p-0 flex flex-col gap-4 mt-6">
+    <AuthShell>
+      <h1 className="text-[30px] font-semibold tracking-tight">Create an account</h1>
+      <form className="mt-6 space-y-4" onSubmit={(event) => { event.preventDefault(); void handleSignup(); }}>
           <div className="space-y-2">
             <Label htmlFor="name">Name</Label>
             <Input
-              id="name"
+              id="name" autoComplete="name" required
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -70,7 +79,7 @@ export default function SignupPage() {
           <div className="space-y-2">
             <Label htmlFor="email">Email</Label>
             <Input
-              id="email"
+              id="email" autoComplete="email" required
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -80,26 +89,24 @@ export default function SignupPage() {
           <div className="space-y-2">
             <Label htmlFor="password">Password</Label>
             <Input
-              id="password"
+              id="password" autoComplete="new-password" required minLength={6}
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
           </div>
-        </CardContent>
-        <CardFooter className="flex-col gap-4 p-0 mt-6">
-          <Button className="w-full" onClick={handleSignup} disabled={isLoading || !name || !email || !password}>
+
+          <Button type="submit" className="nad-primary-button w-full h-12" disabled={isLoading || !name || !email || !password}>
             {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
             Sign Up
           </Button>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-center text-sm text-muted-foreground">
             Already have an account?{' '}
             <Link href="/login" className="text-primary hover:underline">
               Log In
             </Link>
           </p>
-        </CardFooter>
-      </Card>
-    </div>
+      </form>
+    </AuthShell>
   );
 }

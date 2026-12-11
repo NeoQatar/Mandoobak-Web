@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Loader2, Save, Upload, X } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useLanguage } from '@/context/language-context';
+import { brandText } from '@/lib/branding';
 import { getAbout, updateAbout } from '@/lib/about';
 import { uploadFileClient } from '@/lib/storage-client';
 import RichTextEditor from '@/components/blog/rich-text-editor';
@@ -71,8 +72,8 @@ export default function AboutPage() {
       setLoading(true);
       try {
         const data = await getAbout();
-        setHeading(data.heading || 'About Mandobak');
-        setDescription(data.description || '<p>Mandobak is a leading platform that connects customers with trusted service providers across Qatar. We offer a wide range of official and professional services designed to make your life easier — all in one place.</p><p>Our mission is to simplify access to essential services by bridging the gap between customers and verified vendors through a seamless digital experience.</p>');
+        setHeading(brandText(data.heading || 'About NAD AuditX'));
+        setDescription(brandText(data.description || '<p>NAD AuditX provides a secure workspace for managing audit clients and engagements.</p><p>Our mission is to help the firm coordinate client onboarding, engagement planning, and audit work.</p>'));
         setImageUrl(data.imageUrl || '');
       } catch {
       } finally {

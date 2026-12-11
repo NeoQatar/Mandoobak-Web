@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Loader2, Save, Upload, X, Phone, Mail, MapPin, Clock, MessageCircle, Facebook, Twitter, Instagram, Map } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useLanguage } from '@/context/language-context';
+import { brandContact, brandText } from '@/lib/branding';
 import { getContactUs, updateContactUs } from '@/lib/contact-us';
 import { uploadFileClient } from '@/lib/storage-client';
 import RichTextEditor from '@/components/blog/rich-text-editor';
@@ -105,18 +106,18 @@ export default function ContactUsPage() {
       setLoading(true);
       try {
         const data = await getContactUs();
-        setHeading(data.heading || 'Get in Touch with Us');
+        setHeading(brandText(data.heading || 'Get in Touch with Us'));
         setDescription(data.description || '<p>We would love to hear from you. Whether you have a question about our services, need assistance, or just want to say hello — our team is always here to help.</p>');
         setImageUrl(data.imageUrl || '');
         setPhone(data.phone || '+974 4444 5555');
         setPhone2(data.phone2 || '+974 3333 2222');
-        setEmail(data.email || 'support@mandobak.com');
+        setEmail(brandContact(data.email || '', 'contact@example.com') || 'contact@example.com');
         setAddress(data.address || 'West Bay, Doha, Qatar');
         setWorkingHours(data.workingHours || 'Sun – Thu: 8:00 AM – 6:00 PM');
         setWhatsapp(data.whatsapp || '+974 5555 6666');
-        setFacebook(data.facebook || 'https://facebook.com/mandobak');
-        setTwitter(data.twitter || 'https://x.com/mandobak');
-        setInstagram(data.instagram || 'https://instagram.com/mandobak');
+        setFacebook(brandContact(data.facebook || ''));
+        setTwitter(brandContact(data.twitter || ''));
+        setInstagram(brandContact(data.instagram || ''));
         setMapUrl(data.mapUrl || 'https://maps.google.com/?q=West+Bay+Doha+Qatar');
       } catch {
       } finally {

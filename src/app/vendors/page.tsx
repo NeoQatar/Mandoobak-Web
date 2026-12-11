@@ -51,9 +51,7 @@ import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import {
-  createUser,
   deleteUser,
-  getUsers,
   updateUser,
   User,
   getVendorsFromUsers,
@@ -62,11 +60,13 @@ import { useLanguage } from '@/context/language-context';
 import { useAuth } from '@/context/auth-context';
 import { useTranslatedData } from '@/hooks/use-translated-data';
 import { toast } from '@/hooks/use-toast';
-import { uploadFile } from '@/lib/firebaseService/storage';
+import { deleteFileClient, uploadFileClient } from '@/lib/storage-client';
 import { Switch } from '@/components/ui/switch';
-import { auth } from '@/lib/firebase';
+import { app, db, configureAuth } from '@/lib/firebase';
+import { deleteApp, initializeApp } from 'firebase/app';
+import { doc, setDoc } from 'firebase/firestore';
 import { logActivity } from '@/lib/activity-logs';
-import { createUserWithEmailAndPassword } from 'firebase/auth';
+import { createUserWithEmailAndPassword, deleteUser as deleteAuthUser, initializeAuth, inMemoryPersistence } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
 import { getOrdersWithDetails } from '@/lib/orders';
 import { getServices, assignVendorToService, unassignVendorFromService, updateVendorCommission, Service } from '@/lib/services';
@@ -203,7 +203,7 @@ const FormSchema = z.object({
   email: z.string().email('Invalid email address'),
   city: z.string().min(1, 'City is required'),
   password: z.string().optional(),
-  status: z.enum(['Active', 'Inactive']),
+  status: z.enum(['Active', 'Inactive', 'Suspended']),
 });
 
 
@@ -211,7 +211,9 @@ type VendorFormValues = z.infer<typeof FormSchema> & {id?: string};
 
 export default function VendorsPage() {
   const { language, direction } = useLanguage();
-  const { dbUser } = useAuth();
+  const { dbUser, loading: authLoading } = useAuth();
+  const isAdmin = dbUser?.type === 'admin';
+  const [loadError, setLoadError] = useState(false);
   const t = translations[language];
   const router = useRouter();
 
@@ -258,6 +260,8 @@ export default function VendorsPage() {
   });
 
   const fetchVendors = async () => {
+    if (!isAdmin) return;
+    setLoadError(false);
     setLoading(true);
     try {
         const [vendorsData, ordersData, servicesData] = await Promise.all([
@@ -281,14 +285,15 @@ export default function VendorsPage() {
         setFilteredVendors(vendorsWithStats);
     } catch (error) {
         console.error("Failed to fetch vendors:", error);
+        setLoadError(true);
     } finally {
         setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchVendors();
-  }, []);
+    if (isAdmin) void fetchVendors();
+  }, [isAdmin]);
   
   useEffect(() => {
     document.documentElement.dir = direction;
@@ -373,49 +378,61 @@ export default function VendorsPage() {
     setDocFiles(prev => ({ ...prev, [key]: file }));
   };
 
-  const uploadDocFile = async (file: File, path: string): Promise<string> => {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = async () => {
-        try {
-          const url = await uploadFile(reader.result as string, path);
-          resolve(url);
-        } catch (err) {
-          reject(err);
-        }
-      };
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
+  const uploadVendorDocuments = async (vendorId: string, uploaded: string[]) => {
+    const urls: Record<string, string> = {};
+    for (const [key, file] of Object.entries(docFiles)) {
+      if (!file) continue;
+      const url = await uploadFileClient(file, `vendors/${vendorId}`);
+      uploaded.push(url);
+      urls[`${key}DocUrl`] = url;
+    }
+    return urls;
   };
 
   const onSubmit = async (data: VendorFormValues) => {
+    if (!isAdmin || isSubmitting) return;
+    const { password, ...profile } = data;
+    if (!editingVendor && (!password || password.length < 6)) {
+      toast({
+        title: language === 'ar' ? 'أدخل كلمة مرور من 6 أحرف على الأقل' : 'Enter a password of at least six characters.',
+        variant: 'destructive',
+      });
+      return;
+    }
     setIsSubmitting(true);
     try {
-      const docUrls: Record<string, string> = {};
-      const vendorId = editingVendor?.id || 'new';
-
-      for (const [key, file] of Object.entries(docFiles)) {
-        if (file) {
-          const url = await uploadDocFile(file, `vendors/${vendorId}/${key}_${file.name}`);
-          docUrls[`${key}DocUrl`] = url;
-        }
-      }
-
-      const updateData = { ...data, ...docUrls };
-
       let vendorUserId: string;
-
-      if (editingVendor) {
-        await updateUser(editingVendor.id!, updateData);
-        vendorUserId = editingVendor.userid || editingVendor.id!;
-      } else {
-        const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password!);
-        await createUser(userCredential.user.uid, data.name, data.email, 'vendor', data.city, data.phoneNumber);
-        if (Object.keys(docUrls).length > 0) {
-          await updateUser(userCredential.user.uid, { ...docUrls });
+      if (editingVendor?.id) {
+        const uploaded: string[] = [];
+        try {
+          const urls = await uploadVendorDocuments(editingVendor.id, uploaded);
+          await updateUser(editingVendor.id, { ...profile, ...urls });
+        } catch (error) {
+          await Promise.all(uploaded.map(deleteFileClient));
+          throw error;
         }
-        vendorUserId = userCredential.user.uid;
+        vendorUserId = editingVendor.userid || editingVendor.id;
+      } else {
+        // Auth account creation signs into its Auth instance. Keep the administrator's session separate.
+        const provisionApp = initializeApp(app.options, 'nad-auditx-vendor-provisioning');
+        const uploaded: string[] = [];
+        try {
+          const provisionAuth = configureAuth(initializeAuth(provisionApp, { persistence: inMemoryPersistence }));
+          const credential = await createUserWithEmailAndPassword(provisionAuth, profile.email.trim(), password!);
+          vendorUserId = credential.user.uid;
+          try {
+            const urls = await uploadVendorDocuments(vendorUserId, uploaded);
+            await setDoc(doc(db, 'Users', vendorUserId), {
+              ...profile, ...urls, email: profile.email.trim(), userid: vendorUserId,
+              type: 'vendor', createdAt: new Date().toISOString(), processingServices: 0, completedServices: 0,
+            });
+          } catch (error) {
+            await Promise.allSettled([...uploaded.map(deleteFileClient), deleteAuthUser(credential.user)]);
+            throw error;
+          }
+        } finally {
+          await deleteApp(provisionApp);
+        }
       }
 
       // Update service assignments and commissions (multi-vendor)
@@ -515,8 +532,17 @@ export default function VendorsPage() {
     return phone;
   };
 
+  if (authLoading) return <p role="status" className="p-5">{t.allVendors}…</p>;
+  if (!isAdmin) return <p role="alert" className="p-5">
+    {language === 'ar' ? 'يتطلب دليل الموردين صلاحيات مسؤول.' : 'The vendor directory requires a firm administrator account.'}
+  </p>;
+
   return (
     <div className="flex-1 p-4 md:p-8 bg-background text-foreground" dir={direction}>
+      {loadError && <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm">
+        <span>{language === 'ar' ? 'تعذر تحميل الموردين.' : 'Could not load vendors.'}</span>
+        <Button size="sm" variant="outline" onClick={() => void fetchVendors()}>{language === 'ar' ? 'إعادة المحاولة' : 'Retry'}</Button>
+      </div>}
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold">{t.allVendors}</h1>
         <Button onClick={openAddDialog}>
@@ -546,6 +572,7 @@ export default function VendorsPage() {
           <SelectContent>
             <SelectItem value="Active">{t.active}</SelectItem>
             <SelectItem value="Inactive">{t.inactive}</SelectItem>
+            <SelectItem value="Suspended">{language === 'ar' ? 'موقوف' : 'Suspended'}</SelectItem>
           </SelectContent>
         </Select>
         <div className="flex gap-2 w-full sm:w-auto sm:ml-auto">
@@ -745,21 +772,20 @@ export default function VendorsPage() {
                         <p className="text-red-500 text-sm mt-1">{errors.city.message}</p>
                     )}
                 </div>
-                 <div className="md:col-span-2">
-                    <label htmlFor="password" className="block text-sm font-medium mb-1">
-                        {t.password} {editingVendor ? '' : '*'}
+                {!editingVendor && <div className="md:col-span-2">
+                    <label htmlFor="vendor-password" className="mb-1 block text-sm font-medium">
+                      {t.password} *
                     </label>
                     <Controller
-                        name="password"
-                        control={control}
-                        render={({ field }) => (
-                        <Input {...field} type="password" placeholder={editingVendor ? "Enter new password (optional)" : t.enterPassword} autoComplete="new-password"/>
-                        )}
+                      name="password"
+                      control={control}
+                      render={({ field }) => (
+                        <Input {...field} id="vendor-password" type="password" placeholder={t.enterPassword}
+                          autoComplete="new-password" required minLength={6} />
+                      )}
                     />
-                    {errors.password && (
-                        <p className="text-red-500 text-sm mt-1">{errors.password.message}</p>
-                    )}
-                </div>
+                    {errors.password && <p className="mt-1 text-sm text-red-500">{errors.password.message}</p>}
+                </div>}
             </div>
 
             {/* Document Upload Fields */}
@@ -781,7 +807,7 @@ export default function VendorsPage() {
                       {docFiles[key] ? (
                         <FileCheck className="h-4 w-4 text-green-500 shrink-0" />
                       ) : hasExisting ? (
-                        <FileCheck className="h-4 w-4 text-blue-500 shrink-0" title={t.uploaded} />
+                        <FileCheck className="h-4 w-4 text-blue-500 shrink-0" aria-label={t.uploaded} />
                       ) : (
                         <FileUp className="h-4 w-4 text-muted-foreground shrink-0" />
                       )}

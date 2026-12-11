@@ -9,7 +9,9 @@ export type User = {
   createdAt?: string; // ISO string format
   profileImageUrl?: string;
   city?: string;
-  status?: 'Active' | 'Inactive';
+  status?: 'Active' | 'Inactive' | 'Suspended';
+  crmRole?: string;
+  crmPermissions?: string[];
   processingServices?: number;
   completedServices?: number;
   percentage?: number;

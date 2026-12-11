@@ -19,7 +19,7 @@ import { Order } from '@/lib/orders';
 import { db } from '@/lib/firebase';
 import { doc, getDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { useLanguage } from '@/context/language-context';
-import { MandobakLogo } from '@/components/icons/mandobak-logo';
+import { NADAuditxLogo } from '@/components/icons/nad-auditx-logo';
 
 const translations = {
   en: {
@@ -28,7 +28,7 @@ const translations = {
     print: 'Print',
     paid: 'Paid',
     unpaid: 'Unpaid',
-    mandobakInvoice: 'Invoice',
+    firmInvoice: 'Invoice',
     invoiceId: 'Invoice ID:',
     dateTime: 'Date:',
     paidDate: 'Paid Date:',
@@ -52,7 +52,7 @@ const translations = {
     print: 'طباعة',
     paid: 'مدفوع',
     unpaid: 'غير مدفوع',
-    mandobakInvoice: 'فاتورة',
+    firmInvoice: 'فاتورة',
     invoiceId: 'رقم الفاتورة:',
     dateTime: 'التاريخ:',
     paidDate: 'تاريخ الدفع:',
@@ -237,11 +237,11 @@ export default function InvoiceDetailsPage() {
         <CardHeader className="p-0">
           <div className="flex justify-between items-start p-6">
             <div>
-              <MandobakLogo className="h-12 w-auto" />
+              <NADAuditxLogo className="h-12 w-auto text-[26px] text-[#193957]" />
               <p className="text-muted-foreground text-sm mt-2">Doha, Qatar</p>
             </div>
             <div className="text-right">
-              <h1 className="text-3xl font-bold uppercase text-primary">{t.mandobakInvoice}</h1>
+              <h1 className="text-3xl font-bold uppercase text-primary">{t.firmInvoice}</h1>
               <p className="text-sm"><span>{t.invoiceId}</span> <span>{invoice.invoiceNumber}</span></p>
               <p className="text-sm"><span>{t.dateTime}</span> <span>{invoice.date}</span></p>
             </div>

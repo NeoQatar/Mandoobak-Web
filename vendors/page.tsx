@@ -153,7 +153,7 @@ const FormSchema = z.object({
   email: z.string().email('Invalid email address'),
   city: z.string().min(1, 'City is required'),
   password: z.string().optional(),
-  status: z.enum(['Active', 'Inactive']),
+  status: z.enum(['Active', 'Inactive', 'Suspended']),
 });
 
 
@@ -356,6 +356,7 @@ export default function VendorsPage() {
           <SelectContent>
             <SelectItem value="Active">{t.active}</SelectItem>
             <SelectItem value="Inactive">{t.inactive}</SelectItem>
+            <SelectItem value="Suspended">{language === 'ar' ? 'موقوف' : 'Suspended'}</SelectItem>
           </SelectContent>
         </Select>
         <div className="flex gap-2 w-full sm:w-auto sm:ml-auto">

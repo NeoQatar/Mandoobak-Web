@@ -2,7 +2,7 @@
 
 'use client';
 
-import {useState, useEffect} from 'react';
+import {use, useState, useEffect} from 'react';
 import { useSearchParams } from 'next/navigation'
 import {useQuery, useMutation} from '@tanstack/react-query';
 import {getForm, addFormResponse} from '@/lib/firebaseService/forms';
@@ -135,7 +135,8 @@ const StepperInput = ({
 };
 
 
-export default function ViewFormPage({params}: {params: {formId: string}}) {
+export default function ViewFormPage({params}: {params: Promise<{formId: string}>}) {
+  const {formId} = use(params);
   const searchParams = useSearchParams();
   const serviceId = searchParams.get('serviceId');
 
@@ -147,10 +148,10 @@ export default function ViewFormPage({params}: {params: {formId: string}}) {
     isLoading,
     isError,
   } = useQuery<{form: Form, service: Service}>({
-    queryKey: ['formWithService', serviceId, params.formId],
+    queryKey: ['formWithService', serviceId, formId],
     queryFn: async () => {
         if (!serviceId) throw new Error("Service ID is required.");
-        const form = await getForm(serviceId, params.formId);
+        const form = await getForm(serviceId, formId);
         const service = await getServiceById(serviceId);
         if (!service) throw new Error("Service not found");
         return { form, service };
@@ -228,7 +229,7 @@ export default function ViewFormPage({params}: {params: {formId: string}}) {
     mutationFn: (data: Record<string, any>) => {
         if (!serviceId) throw new Error("Service ID is required.");
         const payload = { ...data, _totalPrice: totalPrice };
-        return addFormResponse(serviceId, params.formId, payload);
+        return addFormResponse(serviceId, formId, payload);
     },
     onSuccess: () => {
       setFormSubmitted(true);

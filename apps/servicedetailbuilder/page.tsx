@@ -59,13 +59,13 @@ const defaultServiceDetails: Partial<ServiceDetails> = {
   serviceCategory: 'Residency Services',
   serviceTitle: 'E-Visa & Visa on Arrival',
   showHighlight: true,
-  description: 'Update your residency visa easily and get real-time status updates, all from your phone. Easily renew your residency visa online without the hassle. Submit your documents, track your application, and receive updates, all in one place. Renew your residency visa quickly and securely through the Mandobak app. Access up-to-date information, submit required documents, and track your application status, all in one place, anytime.',
+  description: 'Manage client onboarding, plan audit engagements, and track review milestones from the NAD AuditX workspace.',
   highlightTitle: 'Express 1-2 working days',
   highlightNote: 'Only available Mon-Fri from 9am-4pm',
   highlightText: 'Express Services Available',
   highlightIcon: 'Clock',
   faqs: [
-      { id: 1, question: 'Who can renew a visa through the Mandobak app?', answer: 'Residents of Qatar with valid residence permits and registered sponsors can use Mandobak to renew their visas conveniently.' },
+      { id: 1, question: 'What can I manage in NAD AuditX?', answer: 'Firm teams can coordinate client onboarding, engagement planning, and review milestones.' },
       { id: 2, question: 'When should I start the visa renewal process?', answer: 'It is recommended to start the renewal process at least one month before your current visa expires.' },
       { id: 3, question: 'What documents are needed for visa renewal?', answer: 'Typically, you will need a copy of your passport, current visa, and a recent photograph. Specific requirements may vary.' },
   ],
@@ -126,7 +126,7 @@ const ServiceFlowPreview = ({ serviceId, initialStep = 0 }: { serviceId: string,
             setTotalPrice(basePrice + optionsPrice);
         }
     }, [watchedValues, data]);
-    
+
     const setValue = (id: string, value: any) => {
         setWatchedValues(prev => ({ ...prev, [id]: value }));
     };
@@ -243,6 +243,7 @@ const ServiceFlowPreview = ({ serviceId, initialStep = 0 }: { serviceId: string,
                   <div className="mt-3">
                   {{
                     'short-answer': <Input placeholder={element.placeholder} />,
+                    stepper: <Input type="number" min={0} onChange={(event) => setValue(element.id, Number(event.target.value))} />,
                     'long-answer': <Textarea placeholder={element.placeholder} />,
                      'multiple-choice': (
                       <RadioGroup onValueChange={value => setValue(element.id, value)} value={watchedValues[element.id] ?? element.defaultValue}>
@@ -920,5 +921,3 @@ export default function ServiceDetailPage() {
         </QueryClientProvider>
     );
 }
-
-    

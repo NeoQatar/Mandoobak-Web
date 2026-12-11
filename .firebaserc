@@ -1,5 +1,6 @@
 {
   "projects": {
-    "default": "mandobak-2034"
+    "default": "mandoobak-web-test",
+    "nad-auditx": "mandoobak-web-test"
   }
 }

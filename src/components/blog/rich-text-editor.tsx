@@ -113,7 +113,7 @@ const RichTextEditor = React.forwardRef<RichTextEditorRef, RichTextEditorProps>(
       let node = selection.anchorNode;
     
       if (!node || !localEditorRef.current?.contains(node)) {
-        if(localEditorRef.current === document.activeElement && localEditorRef.current.innerHTML === "") return 'p';
+        if(localEditorRef.current && localEditorRef.current === document.activeElement && localEditorRef.current.innerHTML === "") return 'p';
         return 'p'; 
       }
     
@@ -175,7 +175,7 @@ const RichTextEditor = React.forwardRef<RichTextEditorRef, RichTextEditorProps>(
           } else {
             const selection = window.getSelection();
             if (selection && selection.rangeCount > 0) {
-              let parent = selection.getRangeAt(0).commonAncestorContainer;
+              let parent: Node | null = selection.getRangeAt(0).commonAncestorContainer;
               while(parent && parent !== currentEditor) {
                 if (parent.nodeName === "FONT" && (parent as HTMLElement).hasAttribute("size")) {
                   const sizeAttr = (parent as HTMLElement).getAttribute("size");
@@ -299,7 +299,7 @@ const RichTextEditor = React.forwardRef<RichTextEditorRef, RichTextEditorProps>(
 
 
       const selection = window.getSelection();
-      let range: Range | undefined = targetRange || savedRange; 
+      let range: Range | null | undefined = targetRange || savedRange;
 
       if (!range) {
         if (selection && selection.rangeCount > 0) {

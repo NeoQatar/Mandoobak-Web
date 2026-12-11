@@ -7,8 +7,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
-import { USFlag } from './icons/us-flag';
-import { QatarFlag } from './icons/qatar-flag';
+import { USFlag } from '@/components/icons/us-flag';
+import { QatarFlag } from '@/components/icons/qatar-flag';
 import { useLanguage } from '@/context/language-context';
 
 export default function LanguageSwitcher() {

@@ -24,9 +24,8 @@ export async function uploadFileClient(file: File, path: string, customFileName?
     uploadTask.on('state_changed', 
       null,
       (error: any) => reject(error),
-      async () => {
-        const downloadUrl = await getDownloadURL(uploadTask.snapshot.ref);
-        resolve(downloadUrl);
+      () => {
+        void getDownloadURL(uploadTask.snapshot.ref).then(resolve, reject);
       }
     );
   });
